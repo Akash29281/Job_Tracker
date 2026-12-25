@@ -22,9 +22,13 @@ function App() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [actionError, setActionError] = useState("");
+  const [busyApplicationId, setBusyApplicationId] = useState(null);
   const [company, setCompany] = useState("");
   const [role, setRole] = useState("");
   const [status, setStatus] = useState("applied");
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
 
   useEffect(() => {
     if (!token) return;
@@ -100,6 +104,94 @@ function App() {
     }
   }
 
+  async function handleStatusChange(applicationId, nextStatus) {
+    setActionError("");
+    setBusyApplicationId(applicationId);
+
+    try {
+      const response = await api.patch(`/applications/${applicationId}`, {
+        status: nextStatus,
+      });
+      setApplications((current) =>
+        current.map((application) =>
+          application.id === applicationId
+            ? { ...application, status: response.data.application.status }
+            : application,
+        ),
+      );
+    } catch (err) {
+      setActionError(
+        err.response?.data?.detail ?? "Could not update the application.",
+      );
+
+      if (err.response?.status === 401) {
+        localStorage.removeItem("access_token");
+        setToken(null);
+      }
+    } finally {
+      setBusyApplicationId(null);
+    }
+  }
+
+  async function handleDeleteApplication(application) {
+    const confirmed = window.confirm(
+      `Delete the ${application.role} application at ${application.company}?`,
+    );
+    if (!confirmed) return;
+
+    setActionError("");
+    setBusyApplicationId(application.id);
+
+    try {
+      await api.delete(`/applications/${application.id}`);
+      setApplications((current) =>
+        current.filter((item) => item.id !== application.id),
+      );
+    } catch (err) {
+      setActionError(
+        err.response?.data?.detail ?? "Could not delete the application.",
+      );
+
+      if (err.response?.status === 401) {
+        localStorage.removeItem("access_token");
+        setToken(null);
+      }
+    } finally {
+      setBusyApplicationId(null);
+    }
+  }
+
+  const dashboardCounts = [
+    ["Total applications", applications.length],
+    [
+      "Interviews",
+      applications.filter((application) => application.status === "interview")
+        .length,
+    ],
+    [
+      "Offers",
+      applications.filter(
+        (application) => application.status === "offer_received",
+      ).length,
+    ],
+    [
+      "Rejected",
+      applications.filter((application) => application.status === "rejected")
+        .length,
+    ],
+  ];
+
+  const visibleApplications = applications.filter((application) => {
+    const query = search.trim().toLowerCase();
+    const matchesSearch =
+      application.company.toLowerCase().includes(query) ||
+      application.role.toLowerCase().includes(query);
+    const matchesStatus =
+      statusFilter === "all" || application.status === statusFilter;
+
+    return matchesSearch && matchesStatus;
+  });
+
   if (!token) {
     return <Login onLogin={handleLogin} />;
   }
@@ -112,6 +204,15 @@ function App() {
           Log out
         </button>
       </header>
+
+      <section aria-label="Application dashboard">
+        {dashboardCounts.map(([label, count]) => (
+          <article key={label}>
+            <h2>{label}</h2>
+            <p>{count}</p>
+          </article>
+        ))}
+      </section>
 
       <section aria-labelledby="add-application-heading">
         <h2 id="add-application-heading">Add an application</h2>
@@ -161,21 +262,71 @@ function App() {
       <section aria-labelledby="applications-heading">
         <h2 id="applications-heading">Your applications</h2>
 
+        <label htmlFor="application-search">Search company or role</label>
+        <input
+          id="application-search"
+          type="search"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="For example, Acme or Designer"
+        />
+
+        <label htmlFor="application-filter">Filter by status</label>
+        <select
+          id="application-filter"
+          value={statusFilter}
+          onChange={(event) => setStatusFilter(event.target.value)}
+        >
+          <option value="all">All statuses</option>
+          {statuses.map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+
         {loading && <p>Loading applications...</p>}
+        {actionError && <p role="alert">{actionError}</p>}
 
         {!loading && applications.length === 0 && (
           <p>No applications yet. Add your first one above.</p>
         )}
 
+        {!loading && applications.length > 0 && visibleApplications.length === 0 && (
+          <p>No applications match your search and status filter.</p>
+        )}
+
         <ul>
-          {applications.map((application) => (
+          {visibleApplications.map((application) => (
             <li key={application.id}>
               <strong>{application.company}</strong>
               {" - "}
               {application.role}
-              {" | "}
-              {statuses.find(([value]) => value === application.status)?.[1] ??
-                application.status}
+            {" | "}
+            <label htmlFor={`application-status-${application.id}`}>
+              Status
+            </label>{" "}
+            <select
+              id={`application-status-${application.id}`}
+              value={application.status}
+              disabled={busyApplicationId === application.id}
+              onChange={(event) =>
+                handleStatusChange(application.id, event.target.value)
+              }
+            >
+              {statuses.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>{" "}
+            <button
+              type="button"
+              disabled={busyApplicationId === application.id}
+              onClick={() => handleDeleteApplication(application)}
+            >
+              Delete
+            </button>
             </li>
           ))}
         </ul>

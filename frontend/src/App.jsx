@@ -69,6 +69,29 @@ function App() {
     loadApplications();
   }, [token]);
 
+  useEffect(() => {
+    if (!token || currentUser) return;
+
+    async function loadCurrentUser() {
+      try {
+        const response = await api.get("/auth/me");
+        setCurrentUser(response.data.user);
+        localStorage.setItem("current_user", JSON.stringify(response.data.user));
+      } catch (err) {
+        if (err.response?.status === 401) {
+          localStorage.removeItem("access_token");
+          localStorage.removeItem("current_user");
+          setCurrentUser(null);
+          setToken(null);
+        } else {
+          setError("Could not load your account name.");
+        }
+      }
+    }
+
+    loadCurrentUser();
+  }, [token, currentUser]);
+
   function handleLogin(user) {
     setCurrentUser(user);
     localStorage.setItem("current_user", JSON.stringify(user));
@@ -266,7 +289,7 @@ function App() {
         </div>
         <div className="header-greeting" aria-live="polite">
           <p className="greeting-name">
-            Welcome back, {currentUser?.name || "job seeker"}.
+            Welcome back{currentUser?.name ? `, ${currentUser.name}` : ""}.
           </p>
           <p className="greeting-thought">
             Every application is progress toward the right role.

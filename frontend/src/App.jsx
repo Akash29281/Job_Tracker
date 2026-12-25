@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import "./App.css";
 import Login from "./components/auth/Login";
+import Register from "./components/auth/Register";
 import api from "./services/api";
 
 const statuses = [
@@ -17,6 +18,7 @@ function App() {
   const [token, setToken] = useState(() =>
     localStorage.getItem("access_token"),
   );
+  const [showRegistration, setShowRegistration] = useState(false);
   const [applications, setApplications] = useState([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -193,7 +195,16 @@ function App() {
   });
 
   if (!token) {
-    return <Login onLogin={handleLogin} />;
+    if (showRegistration) {
+      return <Register onShowLogin={() => setShowRegistration(false)} />;
+    }
+
+    return (
+      <Login
+        onLogin={handleLogin}
+        onShowRegister={() => setShowRegistration(true)}
+      />
+    );
   }
 
   return (

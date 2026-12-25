@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { loginUser } from "../../services/authService";
 
-function Login({ onLogin }) {
+function Login({ onLogin, onShowRegister }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -51,6 +51,13 @@ function Login({ onLogin }) {
       <button type="submit" disabled={loading}>
         {loading ? "Signing in…" : "Sign in"}
       </button>
+
+      <p>
+        New to Job Tracker?{" "}
+        <button type="button" onClick={onShowRegister}>
+          Create an account
+        </button>
+      </p>
     </form>
   );
 }

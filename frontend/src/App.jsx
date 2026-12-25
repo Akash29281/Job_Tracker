@@ -3,13 +3,28 @@ import "./App.css";
 import Login from "./components/auth/Login";
 import api from "./services/api";
 
+const statuses = [
+  ["applied", "Applied"],
+  ["under_review", "Under review"],
+  ["interview", "Interview"],
+  ["selected", "Selected"],
+  ["rejected", "Rejected"],
+  ["offer_received", "Offer received"],
+  ["withdrawn", "Withdrawn"],
+];
+
 function App() {
   const [token, setToken] = useState(() =>
     localStorage.getItem("access_token"),
   );
   const [applications, setApplications] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const [company, setCompany] = useState("");
+  const [role, setRole] = useState("");
+  const [status, setStatus] = useState("applied");
 
   useEffect(() => {
     if (!token) return;
@@ -39,7 +54,6 @@ function App() {
   }, [token]);
 
   function handleLogin() {
-    // loginUser stores the token before Login calls onLogin.
     setToken(localStorage.getItem("access_token"));
   }
 
@@ -47,6 +61,43 @@ function App() {
     localStorage.removeItem("access_token");
     setToken(null);
     setApplications([]);
+    setError("");
+    setSuccess("");
+  }
+
+  async function handleAddApplication(event) {
+    event.preventDefault();
+    setError("");
+    setSuccess("");
+    setSaving(true);
+
+    try {
+      const response = await api.post("/applications", {
+        company: company.trim(),
+        role: role.trim(),
+        status,
+      });
+
+      setApplications((current) => [
+        response.data.application,
+        ...current,
+      ]);
+      setCompany("");
+      setRole("");
+      setStatus("applied");
+      setSuccess("Application added.");
+    } catch (err) {
+      setError(
+        err.response?.data?.detail ?? "Could not add the application.",
+      );
+
+      if (err.response?.status === 401) {
+        localStorage.removeItem("access_token");
+        setToken(null);
+      }
+    } finally {
+      setSaving(false);
+    }
   }
 
   if (!token) {
@@ -62,26 +113,73 @@ function App() {
         </button>
       </header>
 
-      <h2>Your applications</h2>
+      <section aria-labelledby="add-application-heading">
+        <h2 id="add-application-heading">Add an application</h2>
+        <form onSubmit={handleAddApplication}>
+          <label htmlFor="company">Company</label>
+          <input
+            id="company"
+            name="company"
+            value={company}
+            onChange={(event) => setCompany(event.target.value)}
+            maxLength={100}
+            required
+          />
 
-      {loading && <p>Loading applications…</p>}
-      {error && <p role="alert">{error}</p>}
+          <label htmlFor="role">Role</label>
+          <input
+            id="role"
+            name="role"
+            value={role}
+            onChange={(event) => setRole(event.target.value)}
+            maxLength={100}
+            required
+          />
 
-      {!loading && !error && applications.length === 0 && (
-        <p>No applications yet. Add your first one next.</p>
-      )}
+          <label htmlFor="status">Status</label>
+          <select
+            id="status"
+            name="status"
+            value={status}
+            onChange={(event) => setStatus(event.target.value)}
+          >
+            {statuses.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
 
-      <ul>
-        {applications.map((application) => (
-          <li key={application.id}>
-            <strong>{application.company}</strong>
-            {" — "}
-            {application.role}
-            {" · "}
-            {application.status.replaceAll("_", " ")}
-          </li>
-        ))}
-      </ul>
+          <button type="submit" disabled={saving}>
+            {saving ? "Adding..." : "Add application"}
+          </button>
+        </form>
+        {error && <p role="alert">{error}</p>}
+        {success && <p role="status">{success}</p>}
+      </section>
+
+      <section aria-labelledby="applications-heading">
+        <h2 id="applications-heading">Your applications</h2>
+
+        {loading && <p>Loading applications...</p>}
+
+        {!loading && applications.length === 0 && (
+          <p>No applications yet. Add your first one above.</p>
+        )}
+
+        <ul>
+          {applications.map((application) => (
+            <li key={application.id}>
+              <strong>{application.company}</strong>
+              {" - "}
+              {application.role}
+              {" | "}
+              {statuses.find(([value]) => value === application.status)?.[1] ??
+                application.status}
+            </li>
+          ))}
+        </ul>
+      </section>
     </main>
   );
 }

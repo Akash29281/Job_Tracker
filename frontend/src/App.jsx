@@ -1,46 +1,88 @@
+import { useEffect, useState } from "react";
 import "./App.css";
-import Button from "./components/common/button";
-import { useState, useEffect } from "react";
+import Login from "./components/auth/Login";
+import api from "./services/api";
 
 function App() {
-  // State
-  const [users, setUsers] = useState([]);
-  const [loading, setLoading] = useState(true)
+  const [token, setToken] = useState(() =>
+    localStorage.getItem("access_token"),
+  );
+  const [applications, setApplications] = useState([]);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  // Api fetching
-
   useEffect(() => {
-    const fetchUsers = async () => {
+    if (!token) return;
+
+    async function loadApplications() {
+      setLoading(true);
+      setError("");
+
       try {
-        const response = await fetch(
-          "https://jsonplaceholder.typicode.com/users",
+        const response = await api.get("/applications");
+        setApplications(response.data.applications);
+      } catch (err) {
+        setError(
+          err.response?.data?.detail ?? "Could not load your applications.",
         );
-        const data = await response.json();
-        setUsers(data);
-        
-      } catch (error) {
-        console.log("Error fetching users:", error);
-        setError("Something went wrong!")
-      }finally{
-        setLoading(false)
+
+        if (err.response?.status === 401) {
+          localStorage.removeItem("access_token");
+          setToken(null);
+        }
+      } finally {
+        setLoading(false);
       }
-    };
-    fetchUsers();
-  }, []);
-  // UI
+    }
+
+    loadApplications();
+  }, [token]);
+
+  function handleLogin() {
+    // loginUser stores the token before Login calls onLogin.
+    setToken(localStorage.getItem("access_token"));
+  }
+
+  function handleLogout() {
+    localStorage.removeItem("access_token");
+    setToken(null);
+    setApplications([]);
+  }
+
+  if (!token) {
+    return <Login onLogin={handleLogin} />;
+  }
+
   return (
-    <div>
-      <h1>My Users</h1>
-      <p >{loading && <p>Loading users...</p>}</p>      
-      <p >{error && <p>{error}</p>}</p>      
-      {users.map((user) => (
-        <div key={user.id}>
-          <h3>{user.name}</h3>
-          <p>{user.email}</p>
-        </div>
-      ))}
-    </div>
+    <main>
+      <header>
+        <h1>Job Tracker</h1>
+        <button type="button" onClick={handleLogout}>
+          Log out
+        </button>
+      </header>
+
+      <h2>Your applications</h2>
+
+      {loading && <p>Loading applications…</p>}
+      {error && <p role="alert">{error}</p>}
+
+      {!loading && !error && applications.length === 0 && (
+        <p>No applications yet. Add your first one next.</p>
+      )}
+
+      <ul>
+        {applications.map((application) => (
+          <li key={application.id}>
+            <strong>{application.company}</strong>
+            {" — "}
+            {application.role}
+            {" · "}
+            {application.status.replaceAll("_", " ")}
+          </li>
+        ))}
+      </ul>
+    </main>
   );
 }
 

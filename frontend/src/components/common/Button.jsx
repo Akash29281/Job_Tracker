@@ -1,7 +1,6 @@
 function Button(props) {
     return (
-        <button>
-            {props.text}
+        <button  onClick={props.onClick} >
         </button>
     )
 }

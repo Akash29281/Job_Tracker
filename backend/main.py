@@ -9,9 +9,21 @@ from schemas.user import UserCreate, Userlogin
 from models.user import User
 from core.security import hash_password, verify_password
 from core.token import create_access_token,get_current_user
+from fastapi.middleware.cors import CORSMiddleware
 
 
 app = FastAPI(title="Job Tracker API")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 @app.get("/")
 def home():

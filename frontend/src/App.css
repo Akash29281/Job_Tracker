@@ -23,6 +23,29 @@
   gap: 14px;
 }
 
+.header-greeting {
+  margin-left: auto;
+  padding: 0 22px;
+  text-align: right;
+}
+
+.greeting-name,
+.greeting-thought {
+  margin: 0;
+}
+
+.greeting-name {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.greeting-thought {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
 .brand-mark {
   display: grid;
   width: 46px;
@@ -454,7 +477,16 @@
   }
 
   .app-header {
+    flex-wrap: wrap;
     margin-bottom: 22px;
+  }
+
+  .header-greeting {
+    order: 3;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    text-align: left;
   }
 
   .brand-mark {

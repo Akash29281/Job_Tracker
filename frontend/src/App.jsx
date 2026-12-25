@@ -18,6 +18,13 @@ function App() {
   const [token, setToken] = useState(() =>
     localStorage.getItem("access_token"),
   );
+  const [currentUser, setCurrentUser] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("current_user") ?? "null");
+    } catch {
+      return null;
+    }
+  });
   const [showRegistration, setShowRegistration] = useState(false);
   const [applications, setApplications] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -62,13 +69,17 @@ function App() {
     loadApplications();
   }, [token]);
 
-  function handleLogin() {
+  function handleLogin(user) {
+    setCurrentUser(user);
+    localStorage.setItem("current_user", JSON.stringify(user));
     setToken(localStorage.getItem("access_token"));
   }
 
   function handleLogout() {
     localStorage.removeItem("access_token");
+    localStorage.removeItem("current_user");
     setToken(null);
+    setCurrentUser(null);
     setApplications([]);
     setError("");
     setSuccess("");
@@ -252,6 +263,14 @@ function App() {
             <p className="eyebrow">Your career workspace</p>
             <h1>Job Tracker</h1>
           </div>
+        </div>
+        <div className="header-greeting" aria-live="polite">
+          <p className="greeting-name">
+            Welcome back, {currentUser?.name || "job seeker"}.
+          </p>
+          <p className="greeting-thought">
+            Every application is progress toward the right role.
+          </p>
         </div>
         <button type="button" onClick={handleLogout}>
           Log out

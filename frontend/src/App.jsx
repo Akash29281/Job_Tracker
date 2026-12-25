@@ -29,6 +29,9 @@ function App() {
   const [company, setCompany] = useState("");
   const [role, setRole] = useState("");
   const [status, setStatus] = useState("applied");
+  const [appliedDate, setAppliedDate] = useState("");
+  const [notes, setNotes] = useState("");
+  const [editingApplicationId, setEditingApplicationId] = useState(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
 
@@ -71,27 +74,60 @@ function App() {
     setSuccess("");
   }
 
-  async function handleAddApplication(event) {
+  function resetApplicationForm() {
+    setCompany("");
+    setRole("");
+    setStatus("applied");
+    setAppliedDate("");
+    setNotes("");
+    setEditingApplicationId(null);
+  }
+
+  function startEditing(application) {
+    setEditingApplicationId(application.id);
+    setCompany(application.company);
+    setRole(application.role);
+    setStatus(application.status);
+    setAppliedDate(application.applied_date ?? "");
+    setNotes(application.notes ?? "");
+    setError("");
+    setSuccess("");
+  }
+
+  async function handleSaveApplication(event) {
     event.preventDefault();
     setError("");
     setSuccess("");
     setSaving(true);
 
     try {
-      const response = await api.post("/applications", {
+      const applicationData = {
         company: company.trim(),
         role: role.trim(),
         status,
-      });
+        applied_date: appliedDate || null,
+        notes: notes.trim() || null,
+      };
 
-      setApplications((current) => [
-        response.data.application,
-        ...current,
-      ]);
-      setCompany("");
-      setRole("");
-      setStatus("applied");
-      setSuccess("Application added.");
+      if (editingApplicationId !== null) {
+        const response = await api.patch(
+          `/applications/${editingApplicationId}`,
+          applicationData,
+        );
+        setApplications((current) =>
+          current.map((application) =>
+            application.id === editingApplicationId
+              ? { ...application, ...response.data.application }
+              : application,
+          ),
+        );
+        setSuccess("Application updated.");
+      } else {
+        const response = await api.post("/applications", applicationData);
+        setApplications((current) => [response.data.application, ...current]);
+        setSuccess("Application added.");
+      }
+      resetApplicationForm();
     } catch (err) {
       setError(
         err.response?.data?.detail ?? "Could not add the application.",
@@ -226,8 +262,10 @@ function App() {
       </section>
 
       <section aria-labelledby="add-application-heading">
-        <h2 id="add-application-heading">Add an application</h2>
-        <form onSubmit={handleAddApplication}>
+        <h2 id="add-application-heading">
+          {editingApplicationId === null ? "Add an application" : "Edit application"}
+        </h2>
+        <form onSubmit={handleSaveApplication}>
           <label htmlFor="company">Company</label>
           <input
             id="company"
@@ -262,9 +300,36 @@ function App() {
             ))}
           </select>
 
+          <label htmlFor="applied-date">Applied date</label>
+          <input
+            id="applied-date"
+            name="applied_date"
+            type="date"
+            value={appliedDate}
+            onChange={(event) => setAppliedDate(event.target.value)}
+          />
+
+          <label htmlFor="application-notes">Notes</label>
+          <textarea
+            id="application-notes"
+            name="notes"
+            value={notes}
+            onChange={(event) => setNotes(event.target.value)}
+            rows={3}
+          />
+
           <button type="submit" disabled={saving}>
-            {saving ? "Adding..." : "Add application"}
+            {saving
+              ? "Saving..."
+              : editingApplicationId === null
+                ? "Add application"
+                : "Save changes"}
           </button>
+          {editingApplicationId !== null && (
+            <button type="button" onClick={resetApplicationForm}>
+              Cancel edit
+            </button>
+          )}
         </form>
         {error && <p role="alert">{error}</p>}
         {success && <p role="status">{success}</p>}
@@ -313,6 +378,10 @@ function App() {
               <strong>{application.company}</strong>
               {" - "}
               {application.role}
+              {application.applied_date && (
+                <span>{` | Applied ${application.applied_date}`}</span>
+              )}
+              {application.notes && <p>{application.notes}</p>}
             {" | "}
             <label htmlFor={`application-status-${application.id}`}>
               Status
@@ -331,6 +400,13 @@ function App() {
                 </option>
               ))}
             </select>{" "}
+            <button
+              type="button"
+              disabled={busyApplicationId === application.id}
+              onClick={() => startEditing(application)}
+            >
+              Edit
+            </button>{" "}
             <button
               type="button"
               disabled={busyApplicationId === application.id}

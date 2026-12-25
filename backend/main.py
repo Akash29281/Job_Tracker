@@ -44,7 +44,9 @@ def get_applications(
                 "id": app.id,
                 "company": app.company,
                 "role": app.role,
-                "status": app.status
+                "status": app.status,
+                "applied_date": app.applied_date,
+                "notes": app.notes,
             }
             for app in applications
         ]
@@ -60,7 +62,9 @@ def create_application(
         user_id=current_user.id,
         company=data.company,
         role=data.role,
-        status=data.status
+        status=data.status,
+        applied_date=data.applied_date,
+        notes=data.notes,
     )
 
     db.add(application)
@@ -74,7 +78,9 @@ def create_application(
             "user_id": application.user_id,
             "company": application.company,
             "role": application.role,
-            "status": application.status
+            "status": application.status,
+            "applied_date": application.applied_date,
+            "notes": application.notes,
         }
     }
 
@@ -94,8 +100,8 @@ def update_application(
             status_code= 404,
             detail = "Application not found"
         )
-    if data.status is not None :
-        application.status = data.status
+    for field, value in data.model_dump(exclude_unset=True).items():
+        setattr(application, field, value)
 
     db.commit()
     db.refresh(application)
@@ -106,7 +112,9 @@ def update_application(
             "id": application.id,
             "company": application.company,
             "role": application.role,
-            "status": application.status
+            "status": application.status,
+            "applied_date": application.applied_date,
+            "notes": application.notes,
         }
     }
 

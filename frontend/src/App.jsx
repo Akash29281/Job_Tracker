@@ -244,28 +244,38 @@ function App() {
   }
 
   return (
-    <main>
-      <header>
-        <h1>Job Tracker</h1>
+    <main className="app-shell">
+      <header className="app-header">
+        <div className="brand-lockup">
+          <span className="brand-mark" aria-hidden="true">JT</span>
+          <div>
+            <p className="eyebrow">Your career workspace</p>
+            <h1>Job Tracker</h1>
+          </div>
+        </div>
         <button type="button" onClick={handleLogout}>
           Log out
         </button>
       </header>
 
-      <section aria-label="Application dashboard">
+      <section className="stats-grid" aria-label="Application dashboard">
         {dashboardCounts.map(([label, count]) => (
-          <article key={label}>
+          <article className="stat-card" key={label}>
             <h2>{label}</h2>
-            <p>{count}</p>
+            <p className="stat-value">{count}</p>
           </article>
         ))}
       </section>
 
-      <section aria-labelledby="add-application-heading">
-        <h2 id="add-application-heading">
-          {editingApplicationId === null ? "Add an application" : "Edit application"}
-        </h2>
-        <form onSubmit={handleSaveApplication}>
+      <div className="dashboard-layout">
+      <section className="panel form-panel" aria-labelledby="add-application-heading">
+        <div className="panel-heading">
+          <p className="eyebrow">Keep your search organized</p>
+          <h2 id="add-application-heading">
+            {editingApplicationId === null ? "Add an application" : "Edit application"}
+          </h2>
+        </div>
+        <form className="application-form" onSubmit={handleSaveApplication}>
           <label htmlFor="company">Company</label>
           <input
             id="company"
@@ -335,31 +345,43 @@ function App() {
         {success && <p role="status">{success}</p>}
       </section>
 
-      <section aria-labelledby="applications-heading">
-        <h2 id="applications-heading">Your applications</h2>
+      <section className="panel applications-panel" aria-labelledby="applications-heading">
+        <div className="applications-heading-row">
+          <div className="panel-heading">
+            <p className="eyebrow">Your pipeline</p>
+            <h2 id="applications-heading">Applications</h2>
+          </div>
+          <span className="result-count">{applications.length} total</span>
+        </div>
 
-        <label htmlFor="application-search">Search company or role</label>
-        <input
-          id="application-search"
-          type="search"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="For example, Acme or Designer"
-        />
+        <div className="list-toolbar">
+          <div className="search-field">
+            <label htmlFor="application-search">Search</label>
+            <input
+              id="application-search"
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Company or role"
+            />
+          </div>
 
-        <label htmlFor="application-filter">Filter by status</label>
-        <select
-          id="application-filter"
-          value={statusFilter}
-          onChange={(event) => setStatusFilter(event.target.value)}
-        >
-          <option value="all">All statuses</option>
-          {statuses.map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
+          <div className="filter-field">
+            <label htmlFor="application-filter">Status</label>
+            <select
+              id="application-filter"
+              value={statusFilter}
+              onChange={(event) => setStatusFilter(event.target.value)}
+            >
+              <option value="all">All statuses</option>
+              {statuses.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
 
         {loading && <p>Loading applications...</p>}
         {actionError && <p role="alert">{actionError}</p>}
@@ -372,52 +394,65 @@ function App() {
           <p>No applications match your search and status filter.</p>
         )}
 
-        <ul>
+        <ul className="application-list">
           {visibleApplications.map((application) => (
-            <li key={application.id}>
-              <strong>{application.company}</strong>
-              {" - "}
-              {application.role}
-              {application.applied_date && (
-                <span>{` | Applied ${application.applied_date}`}</span>
-              )}
-              {application.notes && <p>{application.notes}</p>}
-            {" | "}
-            <label htmlFor={`application-status-${application.id}`}>
-              Status
-            </label>{" "}
-            <select
-              id={`application-status-${application.id}`}
-              value={application.status}
-              disabled={busyApplicationId === application.id}
-              onChange={(event) =>
-                handleStatusChange(application.id, event.target.value)
-              }
-            >
-              {statuses.map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>{" "}
-            <button
-              type="button"
-              disabled={busyApplicationId === application.id}
-              onClick={() => startEditing(application)}
-            >
-              Edit
-            </button>{" "}
-            <button
-              type="button"
-              disabled={busyApplicationId === application.id}
-              onClick={() => handleDeleteApplication(application)}
-            >
-              Delete
-            </button>
+            <li className="application-card" key={application.id}>
+              <div className="application-info">
+                <div className="application-title">
+                  <strong>{application.company}</strong>
+                  <span>{application.role}</span>
+                </div>
+                <div className="application-meta">
+                  {application.applied_date && (
+                    <span>Applied {application.applied_date}</span>
+                  )}
+                  {application.notes && <p>{application.notes}</p>}
+                </div>
+              </div>
+
+              <div className="application-actions">
+                <label
+                  className="visually-hidden"
+                  htmlFor={`application-status-${application.id}`}
+                >
+                  Status for {application.company}
+                </label>
+                <select
+                  id={`application-status-${application.id}`}
+                  value={application.status}
+                  disabled={busyApplicationId === application.id}
+                  onChange={(event) =>
+                    handleStatusChange(application.id, event.target.value)
+                  }
+                >
+                  {statuses.map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  className="button-secondary"
+                  type="button"
+                  disabled={busyApplicationId === application.id}
+                  onClick={() => startEditing(application)}
+                >
+                  Edit
+                </button>
+                <button
+                  className="button-danger"
+                  type="button"
+                  disabled={busyApplicationId === application.id}
+                  onClick={() => handleDeleteApplication(application)}
+                >
+                  Delete
+                </button>
+              </div>
             </li>
           ))}
         </ul>
       </section>
+      </div>
     </main>
   );
 }

@@ -40,7 +40,7 @@ function Register({ onShowLogin }) {
 
   if (success) {
     return (
-      <section>
+      <section className="auth-card">
         <h1>Account created</h1>
         <p>Your account is ready. Sign in with your email and password.</p>
         <button type="button" onClick={onShowLogin}>
@@ -51,7 +51,7 @@ function Register({ onShowLogin }) {
   }
 
   return (
-    <form onSubmit={handleSubmit}>
+    <form className="auth-card" onSubmit={handleSubmit}>
       <h1>Create account</h1>
 
       <label htmlFor="register-name">Name</label>

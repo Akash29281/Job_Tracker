@@ -23,7 +23,7 @@ function Login({ onLogin, onShowRegister }) {
   }
 
   return (
-    <form onSubmit={handleSubmit}>
+    <form className="auth-card" onSubmit={handleSubmit}>
       <h1>Sign in</h1>
 
       <label htmlFor="email">Email</label>

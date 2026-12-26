@@ -41,6 +41,7 @@ function App() {
   const [editingApplicationId, setEditingApplicationId] = useState(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [sortOrder, setSortOrder] = useState("newest");
 
   useEffect(() => {
     if (!token) return;
@@ -236,6 +237,11 @@ function App() {
   const dashboardCounts = [
     ["Total applications", applications.length],
     [
+      "Applied",
+      applications.filter((application) => application.status === "applied")
+        .length,
+    ],
+    [
       "Interviews",
       applications.filter((application) => application.status === "interview")
         .length,
@@ -246,14 +252,42 @@ function App() {
         (application) => application.status === "offer_received",
       ).length,
     ],
-    [
-      "Rejected",
-      applications.filter((application) => application.status === "rejected")
-        .length,
-    ],
   ];
 
-  const visibleApplications = applications.filter((application) => {
+  const statusBreakdown = statuses.map(([value, label]) => ({
+    value,
+    label,
+    count: applications.filter((application) => application.status === value)
+      .length,
+  }));
+  const largestStatusCount = Math.max(
+    1,
+    ...statusBreakdown.map((item) => item.count),
+  );
+
+  const today = new Date();
+  const monthlyApplications = Array.from({ length: 6 }, (_, index) => {
+    const month = new Date(
+      today.getFullYear(),
+      today.getMonth() - (5 - index),
+      1,
+    );
+    const key = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, "0")}`;
+
+    return {
+      key,
+      label: month.toLocaleString(undefined, { month: "short" }),
+      count: applications.filter(
+        (application) => application.applied_date?.slice(0, 7) === key,
+      ).length,
+    };
+  });
+  const largestMonthCount = Math.max(
+    1,
+    ...monthlyApplications.map((item) => item.count),
+  );
+
+  const filteredApplications = applications.filter((application) => {
     const query = search.trim().toLowerCase();
     const matchesSearch =
       application.company.toLowerCase().includes(query) ||
@@ -262,6 +296,21 @@ function App() {
       statusFilter === "all" || application.status === statusFilter;
 
     return matchesSearch && matchesStatus;
+  });
+
+  const visibleApplications = [...filteredApplications].sort((first, second) => {
+    if (sortOrder === "company") {
+      return first.company.localeCompare(second.company);
+    }
+
+    const firstDate = first.applied_date ?? "";
+    const secondDate = second.applied_date ?? "";
+    if (!firstDate && secondDate) return 1;
+    if (firstDate && !secondDate) return -1;
+
+    return sortOrder === "oldest"
+      ? firstDate.localeCompare(secondDate)
+      : secondDate.localeCompare(firstDate);
   });
 
   if (!token) {
@@ -307,6 +356,68 @@ function App() {
             <p className="stat-value">{count}</p>
           </article>
         ))}
+      </section>
+
+      <section className="insights-grid" aria-label="Application insights">
+        <article className="panel insight-panel">
+          <div className="panel-heading">
+            <p className="eyebrow">Pipeline overview</p>
+            <h2>Applications by status</h2>
+          </div>
+          <div className="status-breakdown">
+            {statusBreakdown.map((item) => (
+              <div className="status-breakdown-row" key={item.value}>
+                <span>{item.label}</span>
+                <div
+                  className="status-track"
+                  role="meter"
+                  aria-label={`${item.label} applications`}
+                  aria-valuemin={0}
+                  aria-valuemax={largestStatusCount}
+                  aria-valuenow={item.count}
+                >
+                  <span
+                    className="status-fill"
+                    style={{
+                      width: `${(item.count / largestStatusCount) * 100}%`,
+                    }}
+                  />
+                </div>
+                <strong>{item.count}</strong>
+              </div>
+            ))}
+          </div>
+        </article>
+
+        <article className="panel insight-panel">
+          <div className="panel-heading">
+            <p className="eyebrow">Recent activity</p>
+            <h2>Applications by month</h2>
+          </div>
+          <p className="chart-caption">Based on the applied date you entered</p>
+          <div
+            className="monthly-chart"
+            role="img"
+            aria-label={`Applications by month for the last six months: ${monthlyApplications
+              .map((item) => `${item.label} ${item.count}`)
+              .join(", ")}`}
+          >
+            {monthlyApplications.map((item) => (
+              <div className="month-column" key={item.key}>
+                <span className="month-count">{item.count}</span>
+                <div className="month-bar-track" aria-hidden="true">
+                  <span
+                    className="month-bar"
+                    style={{
+                      height: `${(item.count / largestMonthCount) * 100}%`,
+                    }}
+                  />
+                </div>
+                <span className="month-label">{item.label}</span>
+              </div>
+            ))}
+          </div>
+        </article>
       </section>
 
       <div className="dashboard-layout">
@@ -393,7 +504,7 @@ function App() {
             <p className="eyebrow">Your pipeline</p>
             <h2 id="applications-heading">Applications</h2>
           </div>
-          <span className="result-count">{applications.length} total</span>
+          <span className="result-count">{visibleApplications.length} shown</span>
         </div>
 
         <div className="list-toolbar">
@@ -421,6 +532,19 @@ function App() {
                   {label}
                 </option>
               ))}
+            </select>
+          </div>
+
+          <div className="sort-field">
+            <label htmlFor="application-sort">Sort by</label>
+            <select
+              id="application-sort"
+              value={sortOrder}
+              onChange={(event) => setSortOrder(event.target.value)}
+            >
+              <option value="newest">Newest applied</option>
+              <option value="oldest">Oldest applied</option>
+              <option value="company">Company name</option>
             </select>
           </div>
         </div>

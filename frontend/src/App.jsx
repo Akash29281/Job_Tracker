@@ -42,6 +42,12 @@ function App() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [sortOrder, setSortOrder] = useState("newest");
+  const [emailConnection, setEmailConnection] = useState({
+    connected: false,
+    email: null,
+  });
+  const [emailBusy, setEmailBusy] = useState(false);
+  const [emailNotice, setEmailNotice] = useState(null);
 
   useEffect(() => {
     if (!token) return;
@@ -93,6 +99,55 @@ function App() {
     loadCurrentUser();
   }, [token, currentUser]);
 
+  useEffect(() => {
+    if (!token) return;
+
+    async function loadEmailConnection() {
+      try {
+        const response = await api.get("/email/status");
+        setEmailConnection(response.data);
+      } catch (err) {
+        if (err.response?.status === 401) {
+          localStorage.removeItem("access_token");
+          localStorage.removeItem("current_user");
+          setCurrentUser(null);
+          setToken(null);
+        }
+      }
+    }
+
+    loadEmailConnection();
+  }, [token]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const connected = params.get("gmail");
+    const connectionError = params.get("gmail_error");
+
+    if (connected === "connected") {
+      setEmailNotice({ type: "success", text: "Gmail connected successfully." });
+    } else if (connectionError) {
+      setEmailNotice({
+        type: "error",
+        text:
+          connectionError === "consent_denied"
+            ? "Gmail was not connected because permission was declined."
+            : "Could not connect Gmail. Check the Google OAuth setup and try again.",
+      });
+    } else {
+      return;
+    }
+
+    params.delete("gmail");
+    params.delete("gmail_error");
+    const remainingQuery = params.toString();
+    window.history.replaceState(
+      {},
+      "",
+      `${window.location.pathname}${remainingQuery ? `?${remainingQuery}` : ""}${window.location.hash}`,
+    );
+  }, []);
+
   function handleLogin(user) {
     setCurrentUser(user);
     localStorage.setItem("current_user", JSON.stringify(user));
@@ -107,6 +162,44 @@ function App() {
     setApplications([]);
     setError("");
     setSuccess("");
+  }
+
+  async function handleConnectEmail() {
+    setEmailBusy(true);
+    setEmailNotice(null);
+
+    try {
+      const response = await api.get("/email/connect");
+      window.location.assign(response.data.authorization_url);
+    } catch (err) {
+      setEmailNotice({
+        type: "error",
+        text: err.response?.data?.detail ?? "Could not start Gmail connection.",
+      });
+      setEmailBusy(false);
+    }
+  }
+
+  async function handleDisconnectEmail() {
+    const confirmed = window.confirm(
+      `Disconnect ${emailConnection.email} from Job Tracker?`,
+    );
+    if (!confirmed) return;
+
+    setEmailBusy(true);
+    setEmailNotice(null);
+    try {
+      await api.delete("/email/disconnect");
+      setEmailConnection({ connected: false, email: null });
+      setEmailNotice({ type: "success", text: "Gmail disconnected." });
+    } catch (err) {
+      setEmailNotice({
+        type: "error",
+        text: err.response?.data?.detail ?? "Could not disconnect Gmail.",
+      });
+    } finally {
+      setEmailBusy(false);
+    }
   }
 
   function resetApplicationForm() {
@@ -344,10 +437,50 @@ function App() {
             Every application is progress toward the right role.
           </p>
         </div>
-        <button type="button" onClick={handleLogout}>
-          Log out
-        </button>
+        <div className="header-actions">
+          {emailConnection.connected ? (
+            <div className="email-connected">
+              <span className="connection-dot" aria-hidden="true" />
+              <span>{emailConnection.email}</span>
+              <button
+                className="button-secondary"
+                type="button"
+                disabled={emailBusy}
+                onClick={handleDisconnectEmail}
+              >
+                Disconnect
+              </button>
+            </div>
+          ) : (
+            <button
+              className="gmail-connect-button"
+              type="button"
+              disabled={emailBusy}
+              onClick={handleConnectEmail}
+            >
+              {emailBusy ? "Connecting..." : "Connect Gmail"}
+            </button>
+          )}
+          <button type="button" onClick={handleLogout}>
+            Log out
+          </button>
+        </div>
       </header>
+
+      {emailNotice && (
+        <p
+          className={`email-notice ${emailNotice.type}`}
+          role={emailNotice.type === "error" ? "alert" : "status"}
+        >
+          {emailNotice.text}
+        </p>
+      )}
+      {!emailConnection.connected && (
+        <p className="email-access-note">
+          Gmail access is read-only. Automatic application email detection is
+          the next step.
+        </p>
+      )}
 
       <section className="stats-grid" aria-label="Application dashboard">
         {dashboardCounts.map(([label, count]) => (

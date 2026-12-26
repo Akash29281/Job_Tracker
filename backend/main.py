@@ -1,5 +1,6 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi import Depends
+from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 from db.connection import get_db
 from models.application import Application
@@ -7,9 +8,17 @@ from schemas.application import ApplicationCreate,ApplicationUpdate
 from fastapi import HTTPException
 from schemas.user import UserCreate, Userlogin
 from models.user import User
+from models.email_account import EmailAccount
 from core.security import hash_password, verify_password
 from core.token import create_access_token,get_current_user
 from fastapi.middleware.cors import CORSMiddleware
+from core.email_oauth import (
+    _read_state,
+    create_authorization_url,
+    encrypt_credentials,
+    exchange_authorization_code,
+    frontend_email_redirect,
+)
 
 
 app = FastAPI(title="Job Tracker API")
@@ -24,6 +33,86 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.get("/api/email/status")
+def get_email_connection_status(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    email_account = db.query(EmailAccount).filter(
+        EmailAccount.user_id == current_user.id
+    ).first()
+    return {
+        "connected": email_account is not None,
+        "email": email_account.email if email_account else None,
+    }
+
+
+@app.get("/api/email/connect")
+def start_email_connection(
+    current_user: User = Depends(get_current_user),
+):
+    try:
+        authorization_url = create_authorization_url(current_user.id)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return {"authorization_url": authorization_url}
+
+
+@app.get("/api/email/callback")
+def finish_email_connection(
+    request: Request,
+    state: str = "",
+    code: str = "",
+    error: str = "",
+    db: Session = Depends(get_db),
+):
+    try:
+        user_id = _read_state(state)
+    except ValueError:
+        return RedirectResponse(frontend_email_redirect(gmail_error="invalid_state"))
+
+    if error or not code:
+        return RedirectResponse(frontend_email_redirect(gmail_error="consent_denied"))
+
+    try:
+        email, credentials_json = exchange_authorization_code(str(request.url), state)
+        encrypted_credentials = encrypt_credentials(credentials_json)
+        account = db.query(EmailAccount).filter(
+            EmailAccount.user_id == user_id
+        ).first()
+        if account is None:
+            account = EmailAccount(
+                user_id=user_id,
+                provider="gmail",
+                email=email,
+                encrypted_credentials=encrypted_credentials,
+            )
+            db.add(account)
+        else:
+            account.email = email
+            account.encrypted_credentials = encrypted_credentials
+        db.commit()
+    except Exception:
+        db.rollback()
+        return RedirectResponse(frontend_email_redirect(gmail_error="connection_failed"))
+
+    return RedirectResponse(frontend_email_redirect(gmail="connected"))
+
+
+@app.delete("/api/email/disconnect")
+def disconnect_email_account(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    account = db.query(EmailAccount).filter(
+        EmailAccount.user_id == current_user.id
+    ).first()
+    if account is not None:
+        db.delete(account)
+        db.commit()
+    return {"message": "Gmail account disconnected"}
 
 @app.get("/")
 def home():
